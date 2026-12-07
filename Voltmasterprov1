@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoltMaster Pro 2.1 - Electrical Design & Verification Assistant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root { --bg:#020617; --card:#111827; --accent:#22c55e; --text:#94a3b8; --border:#334155; --pro:#f59e0b; --err:#ef4444; --warn:#f97316;}
+body{margin:0;font-family: Arial, sans-serif;background:var(--bg);color:white;padding-bottom:50px;}
+header{text-align:center;padding:25px;background:#0f172a;border-bottom:4px solid var(--accent);}
+header h1 { margin: 0; font-size: 1.8rem; letter-spacing: 1px; color: var(--accent);}
+header p { margin: 5px 0 0; color: var(--text); font-weight: 500; font-size: 0.9rem;}
+.header-logo { height: 100px; width: auto; margin-bottom: 15px; }
+.container{max-width:1200px;margin:auto;padding:10px;}
+.card{background:var(--card);padding:15px;border-radius:12px;margin-top:15px;border:1px solid var(--border);}
+h3{margin-top:0;color:var(--accent);font-size:1rem;border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:10px;}
+.grid{display:grid;grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));gap:10px;margin-bottom:10px;}
+input,select{width:100%;padding:8px;background:#0f172a;color:white;border:1px solid var(--border);border-radius:4px;box-sizing: border-box;font-size:0.85rem;transition:0.2s;}
+input.error{border:2px solid var(--err);background:#7f1d1d;}
+button{width:100%;padding:15px;margin-top:15px;background:var(--accent);border:none;font-weight:bold;cursor:pointer;border-radius:4px;font-size:1rem;color:#020617;transition: 0.3s;}
+button:disabled {background:#334155; color:#94a3b8; cursor:not-allowed;}
+.result{white-space:pre-wrap;margin-top:20px;background:#000;padding:25px;display:none;border-radius:8px;font-family: 'Courier New', monospace;font-size:0.85rem;border:1px solid var(--accent);line-height:1.4;}
+label{font-size:0.75rem;color:var(--text);display:block;margin-bottom:3px;}
+
+/* FIX: Mobile Friendly Tooltip */
+.tooltip { position: relative; display: inline-block; cursor: help; color: var(--accent); margin-left: 5px; font-weight: bold; -webkit-tap-highlight-color: transparent; }
+.tooltip .tooltiptext { visibility: hidden; width: 220px; background-color: #1e293b; color: #fff; text-align: left; border-radius: 6px; padding: 8px; position: absolute; z-index: 1; bottom: 125%; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s; border: 1px solid var(--accent); font-size: 0.7rem; font-weight: normal; pointer-events: none; }
+.tooltip:hover .tooltiptext, .tooltip:active .tooltiptext { visibility: visible; opacity: 1; }
+
+.validation-pass { background: rgba(34, 197, 94, 0.1); border: 1px solid var(--accent); color: var(--accent); padding: 10px; border-radius: 6px; margin-top: 15px; font-size: 0.8rem; display: none; }
+.validation-msg { background: #7f1d1d; border: 2px solid #ef4444; color: #fecaca; padding: 12px; border-radius: 6px; margin-top: 15px; display: none; font-size: 0.85rem; font-weight: 600;}
+.legal-box { background: rgba(245, 158, 11, 0.1); border: 1px solid var(--pro); padding: 15px; border-radius: 8px; margin-top: 20px; display: flex; align-items: flex-start; gap: 10px;}
+.legal-box input { width: 20px; height: 20px; cursor: pointer; margin-top: 2px;}
+.legal-box label { font-size: 0.8rem; color: #fff; line-height: 1.4; cursor: pointer;}
+.vd-fail { color: var(--err); font-weight: bold; }
+.vd-warn { color: var(--warn); font-weight: bold; }
+.ads-pass { color: var(--accent); font-weight: bold; }
+.ads-warn { color: var(--warn); font-weight: bold; } 
+.ads-fail { color: var(--err); font-weight: bold; }
+.db-layout { display:grid; grid-template-columns: repeat(6, 1fr); gap:4px; margin-top:10px; background:#0f172a; padding:10px; border-radius:4px; }
+.db-way { background:#1e293b; border:1px solid #334155; padding:6px; text-align:center; font-size:0.7rem; border-radius:3px; }
+.db-way.r { border-left:3px solid #ef4444; }
+.db-way.y { border-left:3px solid #f59e0b; }
+.db-way.b { border-left:3px solid #3b82f6; }
+.db-way.spare { background:#0f172a; color:#64748b; }
+.bom-table { width:100%; margin-top:10px; border-collapse:collapse; font-size:0.8rem; }
+.bom-table th,.bom-table td { border:1px solid var(--border); padding:6px; text-align:left; }
+.bom-table th { background:#1e293b; color:var(--accent); }
+.kw-highlight { font-weight:bold; font-size:1.1em; color:var(--pro); }
+#dbScheduleTable, #sldPreview { display: none; width: 100%; font-family: 'Courier New', monospace; font-size: 10px; line-height: 1.4; white-space: pre; background: #0f172a; padding: 15px; border-radius: 4px; border: 1px solid var(--border); color: #e2e8f0; overflow-x: auto; margin-top: 15px; box-sizing: border-box; page-break-inside: avoid; }
+.warning-box { background: rgba(34, 197, 94, 0.1); border: 2px solid var(--accent); color: #86efac; padding: 15px; border-radius: 8px; margin-top: 15px; font-family: 'Courier New', monospace; font-size: 0.85rem; }
+.error-box { background: rgba(239, 68, 68, 0.1); border: 2px solid var(--err); color: #fca5a5; padding: 15px; border-radius: 8px; margin-top: 15px; font-family: 'Courier New', monospace; font-size: 0.85rem; }
+.ac-group { border: 1px dashed var(--border); padding: 8px; border-radius: 4px; margin-top: 5px; }
+@media (max-width: 768px) {.db-layout { grid-template-columns: repeat(3, 1fr); } }
+
+/* VOLTMASTER PRO 2.1 - responsive engineering interface */
+:root { --bg:#07111f; --card:#101d2e; --accent:#38bdf8; --text:#b7c6d8; --border:#2b4058; --pro:#fbbf24; }
+body { line-height:1.45; }
+header { border-bottom-color:var(--accent); }
+header h1 { color:var(--accent); }
+.card { box-shadow:0 8px 24px rgba(0,0,0,.16); }
+input:focus,select:focus,button:focus { outline:2px solid var(--accent); outline-offset:2px; }
+button { min-height:44px; }
+.engineering-note { border:1px solid #d97706; background:#422006; color:#ffedd5; padding:14px; border-radius:10px; margin-top:14px; }
+.standard-note { border:1px solid #0ea5e9; background:#082f49; color:#e0f2fe; padding:14px; border-radius:10px; margin-top:14px; }
+@media(max-width:600px){ .container{padding:8px}.card{padding:12px}.grid{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}.result{padding:12px;font-size:.75rem} }
+
+/* SISTEM PINTU PAGAR (LOGIN) */
+#loginOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #020617; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;}
+#loginOverlay h2 { color: var(--accent); margin-bottom: 10px; font-size: 2rem;}
+#loginOverlay p { color: var(--text); margin-bottom: 25px; text-align: center; font-size: 0.9rem;}
+#loginOverlay input { width: 100%; max-width: 300px; padding: 15px; margin-bottom: 15px; text-align: center; font-size: 1.2rem; letter-spacing: 2px; border-radius: 8px; border: 2px solid var(--accent); background: #0f172a; color: #fff;}
+#loginOverlay button { width: 100%; max-width: 300px; border-radius: 8px;}
+.hide-content { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <!-- FIX: onerror added to hide image if missing -->
+    <img src="logo.png" alt="VoltMaster Logo" onerror="this.style.display='none'" style="height: 120px; margin-bottom: 20px;">
+    <h2>VoltMaster Pro</h2>
+    <p>Sila masukkan Kunci Akses (Passcode) untuk menggunakan sistem ini.</p>
+    <input type="password" id="passcodeInput" placeholder="Masukkan Passcode">
+    <button onclick="checkPasscode()">PENGESAHAN</button>
+    <p id="loginError" style="color: #ef4444; margin-top: 15px; display: none;">Passcode salah! Sila hubungi Admin.</p>
+</div>
+
+<div id="mainApp" class="hide-content">
+    <header>
+        <img src="logo.png" alt="VoltMaster Pro Logo" class="header-logo" onerror="this.style.display='none'">
+        <h1>VoltMaster Pro</h1>
+        <p>Electrical Design, Preliminary Calculation & Engineering Review | Version 2.1</p>
+        <div class="standard-note"><b>Engineering basis:</b> ST Malaysia domestic wiring guidance, MS IEC 60364 series, applicable Malaysian Standards, JKR electrical specifications and supply-authority requirements. Reference editions and project-specific requirements must be confirmed before design approval.</div>
+        <div class="engineering-note"><b>STATUS: PRELIMINARY TOOL</b> — The calculation output is not a certificate of compliance. The built-in cable/impedance tables are limited reference datasets and do not cover every cable construction, installation condition, protective-device manufacturer curve, or site condition. No PASS result replaces verification, testing or approval by a competent person.</div>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h3>1. Project Info</h3>
+            <div class="grid">
+                <div><label>Project Name</label><input id="projRef" placeholder="Rumah Teres" type="text" maxlength="50"></div>
+                <div><label>Competent Person</label><input id="prepBy" placeholder="PW4-12345" type="text" maxlength="50"></div>
+                <div><label>Company Name</label><input id="compName" placeholder="Volt Solutions Sdn Bhd" type="text" maxlength="50"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>2. System Configuration</h3>
+            <div class="grid">
+                <div>
+                    <label>Supply System</label>
+                    <select id="phaseType" onchange="validateInput()">
+                        <option value="1">1-Phase (230V)</option>
+                        <option value="3">3-Phase (400V)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Diversity Mode <span class="tooltip">i<span class="tooltiptext">Residential: ST Table. Commercial: 100%+40%. Custom: User define</span></span></label>
+                    <select id="diversityMode" onchange="validateInput()">
+                        <option value="residential">Residential (ST)</option>
+                        <option value="commercial">Commercial</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Power Factor <span class="tooltip">i<span class="tooltiptext">Typical: 0.85 for Residential, 0.90+ for Commercial</span></span></label>
+                    <input id="pPF" value="0.85" step="0.05" min="0.5" max="1.0" type="number" oninput="validateInput()">
+                </div>
+                <div>
+                    <label>Harmonic Load % <span class="tooltip">i<span class="tooltiptext">LED, PC, Inverter. >33% requires neutral consideration per BS7671</span></span></label>
+                    <input id="pHarmonics" value="30" type="number" min="0" max="100" oninput="validateInput()">
+                </div>
+                <div>
+                    <label>Fault Calc Mode <span class="tooltip">i<span class="tooltiptext">Simplified: Uo/Zs. Advanced: IEC60909 approximation</span></span></label>
+                    <select id="faultMode">
+                        <option value="simplified">Simplified (Uo/Zs)</option>
+                        <option value="iec60909">Simplified factor 0.95 (NOT IEC 60909 study)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Disconnection Time <span class="tooltip">i<span class="tooltiptext">0.4s: Final ≤32A. 5s: Distribution circuits</span></span></label>
+                    <select id="disconnectionTime">
+                        <option value="0.4">0.4s (Final Circuit)</option>
+                        <option value="5">5s (Distribution)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Wiring Style <span class="tooltip">i<span class="tooltiptext">Conduit = PVC. Trunking = Steel. Concealed = Method A</span></span></label>
+                    <select id="wireStyle" onchange="updateInstallMethod()">
+                        <option value="conduit">High Impact PVC Conduit</option>
+                        <option value="concealed">Concealed in Wall</option>
+                        <option value="trunking">Steel Trunking</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Installation Method <span class="tooltip">i<span class="tooltiptext">BS7671 Table 4D1A. Affects cable rating Iz</span></span></label>
+                    <select id="installMethod" onchange="validateInput()">
+                        <option value="C">Method C - Clipped Direct</option>
+                        <option value="B">Method B - Conduit on Wall</option>
+                        <option value="A">Method A - Conduit in Insulated Wall</option>
+                        <option value="E">Method E - Cable Tray</option>
+                        <option value="D">Method D - Buried Direct</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Protection Mode <span class="tooltip">i<span class="tooltiptext">Separate = MCB + RCD. RCBO = Combined. Hybrid = Socket RCBO only</span></span></label>
+                    <select id="protectionMode">
+                        <option value="mcb_rcd">MCB + RCD Separate</option>
+                        <option value="rcbo">RCBO Full Mode</option>
+                        <option value="hybrid">Hybrid - Socket RCBO sahaja</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Earthing System <span class="tooltip">i<span class="tooltiptext">TT = Direct rod. TN-S = Separate PE. TN-C-S = PME</span></span></label>
+                    <select id="earthType" onchange="updateZeDefault()">
+                        <option value="TT">TT</option>
+                        <option value="TN-S">TN-S</option>
+                        <option value="TN-C-S" selected>TN-C-S (PME)</option>
+                    </select>
+                </div>
+                <div><label>Earth Electrode RA (ohm) <span class="tooltip">i<span class="tooltiptext">TT: Resistance of earth electrode. Max 200Ω per ST</span></span></label><input id="earthRes" value="1.0" type="number" step="0.1" min="0" oninput="validateInput()"></div>
+                <div><label>External Ze L-N (ohm) <span class="tooltip">i<span class="tooltiptext">External loop impedance from DNO. TN-C-S: 0.35Ω typical</span></span></label><input id="zeLN" value="0.35" type="number" step="0.01" min="0" oninput="validateInput()"></div>
+                <div><label>Supply Fault Level (kA) <span class="tooltip">i<span class="tooltiptext">PFC from TNB. Must be ≤ MCB breaking capacity</span></span></label><input id="tnbFault" value="6" type="number" step="0.5" min="1" oninput="validateInput()"></div>
+                <div><label>MCB Breaking Capacity (kA) <span class="tooltip">i<span class="tooltiptext">Typical: 6kA domestic, 10kA commercial</span></span></label>
+                    <select id="mcbBreaking">
+                        <option value="6">6kA</option>
+                        <option value="10" selected>10kA</option>
+                        <option value="15">15kA</option>
+                        <option value="25">25kA</option>
+                    </select>
+                </div>
+                <div><label>Default MCB Curve <span class="tooltip">i<span class="tooltiptext">Type B: 3-5x In (General). Type C: 5-10x In (Surge).</span></span></label>
+                    <select id="mcbType">
+                        <option value="B">Type B</option>
+                        <option value="C" selected>Type C</option>
+                    </select>
+                </div>
+                <div><label>RCD Sensitivity (mA) <span class="tooltip">i<span class="tooltiptext">Water Heater forced 10mA. Lighting default 100mA</span></span></label>
+                    <select id="rcdSensitivity">
+                        <option value="30" selected>30mA</option>
+                        <option value="100">100mA</option>
+                        <option value="300">300mA</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>3. Load Details</h3>
+            <div class="grid">
+                <div><label>Lights (qty)</label><input id="qL" value="10" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Fans (qty)</label><input id="qF" value="5" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Sockets (pt)</label><input id="qS" value="12" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>AC 1HP (qty)</label><input id="qty1" value="1" min="0" type="number" oninput="validateInput()"></div>
+                <div><label>AC 1.5HP (qty)</label><input id="qty2" value="0" min="0" type="number" oninput="validateInput()"></div>
+                <div><label>AC 2HP (qty)</label><input id="qty3" value="0" min="0" type="number" oninput="validateInput()"></div>
+                <div><label>Heater (qty)</label><input id="qWH" value="1" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Outdoor Light</label><input id="qOL" value="2" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Exhaust Fan</label><input id="qEF" value="0" type="number" min="0" oninput="validateInput()"></div>
+            </div>
+            <div class="grid">
+                <div class="ac-group">
+                    <label>AC 1 (HP)</label><input id="hp1" value="1.0" step="0.5" min="0" type="number" oninput="validateInput()">
+                    <label>Type</label><select id="acType1"><option value="inv">Inverter</option><option value="dol">Non-Inverter DOL</option></select>
+                </div>
+                <div class="ac-group">
+                    <label>AC 2 (HP)</label><input id="hp2" value="1.5" step="0.5" min="0" type="number" oninput="validateInput()">
+                    <label>Type</label><select id="acType2"><option value="inv">Inverter</option><option value="dol">Non-Inverter DOL</option></select>
+                </div>
+                <div class="ac-group">
+                    <label>AC 3 (HP)</label><input id="hp3" value="2.5" step="0.5" min="0" type="number" oninput="validateInput()">
+                    <label>Type</label><select id="acType3"><option value="inv">Inverter</option><option value="dol">Non-Inverter DOL</option></select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>4. Technical Parameters & Design Assumptions</h3>
+            <div class="grid">
+                <div><label>Light (W)/unit</label><input id="wL" value="15" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Fan (W)/unit</label><input id="wF" value="75" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Exhaust (W)/unit</label><input id="wEF" value="40" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Socket (W)/pt</label><input id="wS" value="250" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Heater (W)/unit</label><input id="wWH" value="3000" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Outdoor Light (W)/unit</label><input id="wOL" value="15" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>AC Efficiency (0-1) — use manufacturer input power where available</label><input id="acEff" value="0.85" type="number" step="0.05" min="0.5" max="1.0" oninput="validateInput()"></div>
+                <div><label>Custom Diversity Factor (0.01–1.00)</label><input id="customDF" value="0.80" type="number" step="0.01" min="0.01" max="1" oninput="validateInput()"></div>
+                <div><label>Supply to DB (m)</label><input id="cLenMain" value="10" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>DB to Point (m)</label><input id="cLen" value="20" type="number" min="0" oninput="validateInput()"></div>
+                <div><label>Socket Mode</label><select id="pS">
+                    <option value="10">Ring Main (2.5mm² Cable / 32A MCB)</option>
+                    <option value="2">Radial (4.0mm² Cable / 20A MCB)</option>
+                    <option value="2.5">Radial (2.5mm² Cable / 20A MCB)</option>
+                </select></div>
+                <div><label>Ring Load Position <span class="tooltip">i<span class="tooltiptext">Mid: R1+R2 = L/4. End: L/2.5. Distributed: L/2.0</span></span></label>
+                    <select id="ringLoad">
+                        <option value="4.0">Mid-Point</option>
+                        <option value="2.5">End-Point</option>
+                        <option value="2.0">Distributed</option>
+                    </select>
+                </div>
+                <div><label>Ambient Temp Ca <span class="tooltip">i<span class="tooltiptext">Standard JKR/ST Malaysia adalah 40°C untuk reka bentuk domestik</span></span></label>
+    <select id="derateCa">
+        <option value="1.03">30°C</option>
+        <option value="1.0">35°C</option>
+        <option value="0.94" selected>40°C (Standard Malaysia)</option>
+        <option value="0.87">45°C</option>
+    </select></div>
+                <div><label>Grouping Cg</label><select id="derateCg"><option value="1.0">1 Circuit</option><option value="0.8" selected>2-3 Circuits</option><option value="0.7">4-5 Circuits</option><option value="0.65">6+ Circuits</option></select></div>
+                <div><label>Insulation Ci</label><select id="derateCi"><option value="1.0" selected>No</option><option value="0.75">Yes >500mm</option><option value="0.5">Yes <500mm</option></select></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>5. DB Settings</h3>
+            <div class="grid">
+                <div><label>DB Type</label><select id="dbType"><option value="surface">Surface Mount</option><option value="flush">Flush Mount</option></select></div>
+                <div><label>DB Location</label><select id="dbLocation"><option value="indoor">Indoor IP30</option><option value="outdoor">Outdoor IP55</option><option value="wet">Wet Area IP65</option></select></div>
+                <div><label>DB Brand</label><select id="dbBrand"><option value="generic">Generic</option><option value="schneider">Schneider Electric</option><option value="hager">Hager</option><option value="abb">ABB</option></select></div>
+            </div>
+
+            <div class="legal-box">
+                <input type="checkbox" id="legalCheck" onchange="validateInput()">
+                <label for="legalCheck"><b>DISCLAIMER / PENGAKUAN PENGGUNA:</b> VoltMaster Pro 2.0 ialah alat bantu pengiraan awal dan semakan konsep sahaja. Ia bukan perisian reka bentuk yang diperakui, bukan lukisan pembinaan, bukan spesifikasi muktamad dan bukan pengesahan pematuhan ST/JKR/IEC. Pengiraan bergantung pada input pengguna, andaian, jadual rujukan terhad dan data pengeluar yang mungkin tidak lengkap atau berbeza mengikut edisi piawaian. Pengguna wajib menyemak edisi terkini Akta/Peraturan Elektrik, kehendak Suruhanjaya Tenaga, MS IEC 60364/MS berkaitan, spesifikasi JKR, kehendak pemegang lesen bekalan dan arahan pihak berkuasa. Semua reka bentuk hendaklah disemak serta diluluskan oleh Jurutera Profesional/Orang Kompeten yang mempunyai skop kompetensi bersesuaian. Pengesahan tapak termasuk pemeriksaan, ujian keterusan, rintangan penebatan, kekutuban, rintangan elektrod bumi, impedans gelung bumi, ujian RCD, PFC dan koordinasi perlindungan hendaklah dibuat mengikut keperluan. Keputusan PASS/WARN/FAIL daripada aplikasi ini bukan bukti pematuhan. Jangan gunakan output secara terus untuk pemasangan atau kerja hidup. Pengguna bertanggungjawab mengesahkan semua data, pengiraan, pemilihan peralatan dan langkah keselamatan sebelum digunakan. Aplikasi ini tidak menjamin ketepatan atau kesesuaian untuk sesuatu pepasangan dan pembangun tidak bertindak sebagai jurutera perunding atau pihak berkuasa melulus.</label>
+            </div>
+
+            <div id="vMsg" class="validation-msg"></div>
+            <div id="vPass" class="validation-pass"></div>
+            <button id="genBtn" disabled onclick="calc()">GENERATE DESIGN REPORT</button>
+            <div id="warningBox" class="warning-box" style="display:none;"></div>
+            <div id="errorBox" class="error-box" style="display:none;"></div>
+            <div id="out" class="result"></div>
+            <div id="dbLayoutPreview" style="display:none; margin-top:15px;"></div>
+            <div id="dbScheduleTable"></div>
+            <div id="bomTable" style="display:none; margin-top:15px;"></div>
+            <div id="sldPreview"></div>
+            <button id="sldPdfBtn" style="background:#1e293b; color:#22c55e; border:2px solid #22c55e; display:none; margin-top:10px;" onclick="exportSLDPdf()">EXPORT SLD DRAWING (PDF)</button>
+            <button id="pdfBtn" style="background:#334155;color:white;display:none;margin-top:10px;" onclick="pdf()">EXPORT PDF REPORT</button>
+            <button id="resetBtn" style="background:var(--err);color:white;margin-top:10px;" onclick="resetBorang()">RESET FORM</button>
+        </div>
+    </div>
+</div>
+<script>
+// VoltMaster Pro 2.0 - upgraded interface, assumptions and engineering review safeguards
+const MASTER_PASSCODE = "OTAI2026"; 
+
+// FIX: Handle Enter Key
+document.addEventListener('keydown', function(event) {
+    if (event.key === "Enter") {
+        const loginOverlay = document.getElementById('loginOverlay');
+        const genBtn = document.getElementById('genBtn');
+        
+        if (loginOverlay.style.display !== 'none') {
+            checkPasscode();
+        } else if (!genBtn.disabled) {
+            calc();
+        }
+    }
+});
+
+window.onload = function() {
+    if (localStorage.getItem("voltmaster_unlocked") === "true") {
+        bukaSistem();
+    }
+    updateZeDefault();
+    validateInput();
+};
+
+// Client-side passcode is only a convenience gate, NOT an access-control security boundary.
+function checkPasscode() {
+    const input = document.getElementById('passcodeInput').value;
+    if (input === MASTER_PASSCODE) {
+        localStorage.setItem("voltmaster_unlocked", "true"); 
+        bukaSistem();
+    } else {
+        document.getElementById('loginError').style.display = 'block';
+    }
+}
+
+function bukaSistem() {
+    document.getElementById('loginOverlay').style.display = 'none';
+    document.getElementById('mainApp').classList.remove('hide-content');
+}
+
+const VOLT_1PH = 230;
+const VOLT_3PH = 400;
+const HP_TO_WATT = 746;
+const mvAM_1ph = { "1.5": 29, "2.5": 18, "4.0": 11, "6.0": 7.3, "10.0": 4.4, "16.0": 2.8, "25.0": 1.75, "35.0": 1.35 };
+const mvAM_3ph = { "1.5": 25, "2.5": 15, "4.0": 9.5, "6.0": 6.4, "10.0": 3.8, "16.0": 2.4, "25.0": 1.5, "35.0": 1.15 };
+const resCu = { "1.5": 12.10, "2.5": 7.41, "4.0": 4.61, "6.0": 3.08, "10.0": 1.83, "16.0": 1.15, "25.0": 0.727, "35.0": 0.524 };
+const zsTable = {
+    "0.4": {
+        "A": {6:23.0,10:13.8,16:8.63,20:6.90,25:5.52,32:4.31,40:3.45,50:2.76,63:2.19,80:1.73,100:1.38,125:1.10},
+        "B": {6:7.67,10:4.60,16:2.87,20:2.30,25:1.84,32:1.44,40:1.15,50:0.92,63:0.73,80:0.58,100:0.46,125:0.37},
+        "C": {6:3.83,10:2.30,16:1.44,20:1.15,25:0.92,32:0.72,40:0.57,50:0.46,63:0.36,80:0.29,100:0.23,125:0.18},
+        "D": {6:1.92,10:1.15,16:0.72,20:0.57,25:0.46,32:0.36,40:0.29,50:0.23,63:0.18,80:0.14,100:0.12,125:0.09}
+    },
+    "5": {
+        "A": {6:23.0,10:13.8,16:8.63,20:6.90,25:5.52,32:4.31,40:3.45,50:2.76,63:2.19,80:1.73,100:1.38,125:1.10},
+        "B": {6:7.67,10:4.60,16:2.87,20:2.30,25:1.84,32:1.44,40:1.15,50:0.92,63:0.73,80:0.58,100:0.46,125:0.37},
+        "C": {6:3.83,10:2.30,16:1.44,20:1.15,25:0.92,32:0.72,40:0.57,50:0.46,63:0.36,80:0.29,100:0.23,125:0.18},
+        "D": {6:1.92,10:1.15,16:0.72,20:0.57,25:0.46,32:0.36,40:0.29,50:0.23,63:0.18,80:0.14,100:0.12,125:0.09}
+    }
+};
+const izTableMethod = {
+    "A": { "1.5": 13.5, "2.5": 18.5, "4.0": 24, "6.0": 31, "10.0": 42, "16.0": 56, "25.0": 73, "35.0": 89 },
+    "B": { "1.5": 17.5, "2.5": 24, "4.0": 32, "6.0": 41, "10.0": 57, "16.0": 76, "25.0": 101, "35.0": 125 },
+    "C": { "1.5": 19.5, "2.5": 27, "4.0": 36, "6.0": 46, "10.0": 63, "16.0": 85, "25.0": 112, "35.0": 138 },
+    "D": { "1.5": 22, "2.5": 29, "4.0": 37, "6.0": 46, "10.0": 61, "16.0": 79, "25.0": 101, "35.0": 122 },
+    "E": { "1.5": 22, "2.5": 30, "4.0": 40, "6.0": 52, "10.0": 71, "16.0": 96, "25.0": 119, "35.0": 147 }
+};
+
+// FIX: Helper function for Standard Sizes
+const STANDARD_CABLE_SIZES = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0];
+
+function getStandardSize(minSize) {
+    for (let size of STANDARD_CABLE_SIZES) {
+        if (size >= minSize) return size;
+    }
+    return 35.0; 
+}
+
+let dbScheduleData = [];
+let globalCalcData = {};
+let bomData = [];
+const SEP = `────────────────────────────────────────`;
+
+function getInputValue(id) {
+    const el = document.getElementById(id);
+    if (!el || el.value === "") return NaN;
+    const val = parseFloat(el.value);
+    return Number.isFinite(val)? val : NaN;
+}
+
+function updateInstallMethod() {
+    const wiring = document.getElementById('wireStyle').value;
+    const install = document.getElementById('installMethod');
+    if (wiring === 'concealed') install.value = 'A';
+    else if (wiring === 'conduit') install.value = 'C';
+    else if (wiring === 'trunking') install.value = 'B';
+}
+
+function updateZeDefault() {
+    const system = document.getElementById('earthType').value;
+    const zeInput = document.getElementById('zeLN');
+    if (system === 'TT') { zeInput.value = '1.0'; zeInput.disabled = false; }
+    else if (system === 'TN-C-S') { zeInput.value = '0.35'; zeInput.disabled = true; }
+    else if (system === 'TN-S') { zeInput.value = '0.8'; zeInput.disabled = true; }
+}
+
+function validateInput() {
+    const vMsg = document.getElementById('vMsg');
+    const vPass = document.getElementById('vPass');
+    const genBtn = document.getElementById('genBtn');
+    let errors = [];
+    let isDataValid = true;
+
+    document.querySelectorAll('#mainApp input[type="number"]').forEach(inp => {
+        inp.classList.remove('error');
+        if (inp.value === "") {
+            errors.push(`ERROR: Input ${inp.previousElementSibling?.innerText || inp.id} is empty.`);
+            isDataValid = false;
+            inp.classList.add('error');
+            return;
+        }
+       const val = parseFloat(inp.value);
+        if (!Number.isFinite(val) || val < 0) {
+            errors.push(`ERROR: Invalid/negative in ${inp.previousElementSibling?.innerText || inp.id}.`);
+            isDataValid = false;
+            inp.classList.add('error');
+        }
+    });
+
+    const pf = getInputValue('pPF');
+    if (isNaN(pf) || pf < 0.5 || pf > 1.0) {
+        errors.push("ERROR: Power Factor must be 0.5-1.0.");
+        isDataValid = false;
+        document.getElementById('pPF').classList.add('error');
+    }
+
+    const faultLevel = getInputValue('tnbFault');
+    const mcbBreaking = getInputValue('mcbBreaking');
+    if (faultLevel > mcbBreaking) {
+        errors.push(`ERROR: Fault Level ${faultLevel}kA > MCB Breaking ${mcbBreaking}kA - UPGRADE MCB`);
+        isDataValid = false;
+    }
+
+    const isChecked = document.getElementById('legalCheck').checked;
+
+    if(errors.length > 0) {
+        vMsg.style.display = "block";
+        vPass.style.display = "none";
+        vMsg.innerHTML = "<b>⚠️ SYSTEM ALERTS:</b><br>" + errors.join("<br>");
+    } else {
+        vMsg.style.display = "none";
+        vPass.style.display = "block";
+        vPass.innerHTML = "<b>✅ SYSTEM CHECK:</b> Parameters within bounds.";
+    }
+
+    genBtn.disabled = !isDataValid || !isChecked;
+}
+
+function getACSpecs(hp, type, defaultCurve) {
+    let mcbCurveReq = defaultCurve;
+    if (type === "dol" && hp >= 1.5) { mcbCurveReq = "D"; }
+    if (hp <= 1.5) return { mcb: `16A`, cable: "2.5mm²", val: 2.5, curve: mcbCurveReq };
+    if (hp <= 2.5) return { mcb: `20A`, cable: "4.0mm²", val: 4.0, curve: mcbCurveReq };
+    return { mcb: `32A`, cable: "6.0mm²", val: 6.0, curve: mcbCurveReq };
+}
+
+function checkCableAdequacy(cableSize, In, isRing = false) {
+    const method = document.getElementById('installMethod').value;
+    const Ca = getInputValue('derateCa');
+    const Cg = getInputValue('derateCg');
+    const Ci = getInputValue('derateCi');
+    const Iz_base = izTableMethod[method][cableSize.toFixed(1)] || 27;
+    let Iz = Iz_base * Ca * Cg * Ci;
+    let status = "UNDERSIZED";
+    if (isRing) { if (Iz >= (In * 0.67)) status = "OK"; } else { if (Iz >= In) status = "OK"; }
+    return { Iz: Iz.toFixed(1), status: status, method: method, Ca: Ca, Cg: Cg, Ci: Ci, Iz_base: Iz_base };
+}
+
+function getConduitSize(cableSize, qty, style) {
+    const areas = { "1.5": 8.5, "2.5": 12.0, "4.0": 16.0, "6.0": 23.0, "10.0": 36.0, "16.0": 50.0 };
+    const totalArea = (areas[cableSize.toFixed(1)] || 20) * qty;
+    
+    let prefix = "20mm PVC Conduit";
+    let med = "25mm PVC Conduit";
+    let lrg = "32mm PVC Conduit";
+    
+    if (style === 'trunking') {
+        prefix = "50x50mm Steel Trunking";
+        med = "50x50mm Steel Trunking";
+        lrg = "100x50mm Steel Trunking";
+    } else if (style === 'concealed') {
+        prefix = "20mm Concealed PVC";
+        med = "25mm Concealed PVC";
+        lrg = "32mm Concealed PVC";
+    }
+
+    if (totalArea <= 140) return prefix;
+    if (totalArea <= 240) return med;
+    return lrg;
+}
+
+function calcR1R2(cableSize, cpcSize, length) {
+    const r1 = (resCu[cableSize.toFixed(1)] * length / 1000) * 1.2;
+    const r2 = (resCu[cpcSize.toFixed(1)] * length / 1000) * 1.2;
+    return { r1: r1.toFixed(3), r2: r2.toFixed(3), total: (r1 + r2).toFixed(3) };
+}
+
+function calcZs(Ze, R1R2) {
+    return (parseFloat(Ze) + parseFloat(R1R2)).toFixed(2);
+}
+
+function calcADS(Zs, mcbRating, mcbCurve, earthType, RA, IΔn, discTime, faultMode) {
+    const Uo = VOLT_1PH;
+    const c_factor = faultMode === 'iec60909' ? 0.95 : 1.0; // simplified voltage factor only; not a complete IEC 60909 calculation
+    const If = (Uo * c_factor) / parseFloat(Zs);
+    
+    let adsStatus = "FAIL";
+    let adsReason = "";
+
+    if (earthType === "TT") {
+        const touchV = parseFloat(RA) * (parseFloat(IΔn) / 1000);
+        if (touchV > 50) {
+            adsStatus = "FAIL";
+            adsReason = `TT RCD: ${touchV.toFixed(1)}V > 50V`;
+        } else if (touchV >= 45) { 
+            adsStatus = "WARN";
+            adsReason = `TT RCD: ${touchV.toFixed(1)}V (Borderline)`;
+        } else {
+            adsStatus = "WARN";
+            adsReason = `TT condition RA×IΔn=${touchV.toFixed(1)}V ≤ 50V; RCD trip-time/selectivity and measured tests still required`; 
+        }
+    } else {
+        const maxZs = discTime === '0.4' && zsTable[discTime] && zsTable[discTime][mcbCurve] ? zsTable[discTime][mcbCurve][mcbRating] : undefined;
+        if (!maxZs) {
+            adsStatus = "FAIL";
+            adsReason = `Limit undefined`;
+        } else if (parseFloat(Zs) > maxZs) {
+            adsStatus = "FAIL";
+            adsReason = `Zs ${Zs}Ω > ${maxZs}Ω`;
+        } else if (parseFloat(Zs) >= (0.9 * maxZs)) { 
+            adsStatus = "WARN";
+            adsReason = `Zs ${Zs}Ω (Borderline ≤ ${maxZs}Ω)`;
+        } else {
+            adsStatus = "PASS";
+            adsReason = `Zs ${Zs}Ω ≤ ${maxZs}Ω`;
+        }
+    }
+    return { If: If.toFixed(1), status: adsStatus, reason: adsReason };
+}
+
+function getCPCSize(phaseCable, If, t=0.4, k=115) {
+    // Adiabatic sizing: S = sqrt(I²t)/k. This remains indicative until actual
+    // protective-device let-through energy (I²t), conductor material and insulation k are verified.
+    const reqByAdiabatic = (Math.max(0, If) * Math.sqrt(Math.max(0, t))) / k;
+    const tabulatedMinimum = phaseCable <= 16 ? phaseCable : (phaseCable <= 35 ? 16 : phaseCable / 2);
+    return getStandardSize(Math.max(reqByAdiabatic, tabulatedMinimum));
+}
+
+// FIX: Neutral Sizing Logic updated to use getStandardSize
+function checkNeutralSizing(phaseSize, harmonicPct) {
+    if (harmonicPct > 0.33) {
+        // For high harmonics, neutral should be same as phase (or larger)
+        if (phaseSize <= 16) return phaseSize; 
+        return Math.max(16, phaseSize); 
+    }
+    // For low harmonics, neutral can be smaller, but MUST be standard size
+    if (phaseSize <= 16) return phaseSize;
+    
+    // Calculate half size but ensure it rounds up to a standard size
+    // e.g., 2.5mm / 2 = 1.25mm -> Round up to 1.5mm
+    let halfSize = phaseSize / 2;
+    return getStandardSize(halfSize);
+}
+
+function generateBOMTable() {
+    if(bomData.length === 0) return "<p style='color:var(--text)'>No BOM data.</p>";
+    let html = `<table class="bom-table"><thead><tr><th>Item Description</th><th>Qty</th><th>Unit</th></tr></thead><tbody>`;
+    bomData.forEach(item => {
+        html += `<tr><td>${item.item}</td><td>${item.qty}</td><td>${item.unit}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    return html;
+}
+
+function calc() {
+    try {
+        dbScheduleData = [];
+        bomData = [];
+        let stWarnings = [];
+        let stErrors = [];
+
+        const phase = Number(getInputValue('phaseType'));
+        const diversityMode = document.getElementById('diversityMode').value;
+        const faultMode = document.getElementById('faultMode').value;
+        const discTime = document.getElementById('disconnectionTime').value;
+        const wireStyle = document.getElementById('wireStyle').value; 
+        const method = document.getElementById('installMethod').value;
+        const Ca = getInputValue('derateCa');
+        const Cg = getInputValue('derateCg');
+        const Ci = getInputValue('derateCi');
+        const derateTotal = Ca * Cg * Ci;
+        const RA = getInputValue('earthRes');
+        const lenMain = getInputValue('cLenMain');
+        const len = getInputValue('cLen');
+        const globalPF = getInputValue('pPF');
+        const acEff = getInputValue('acEff');
+        const wS = getInputValue('wS');
+        const harmonicPct = getInputValue('pHarmonics') / 100;
+        const defaultMcbCurve = document.getElementById('mcbType').value;
+        const mcbBreaking = getInputValue('mcbBreaking');
+        const dbBrand = document.getElementById('dbBrand').value.toUpperCase();
+        const protectionMode = document.getElementById('protectionMode').value;
+        const earthType = document.getElementById('earthType').value;
+        let zeLN = getInputValue('zeLN');
+        if (earthType === 'TT') zeLN = RA;
+        const IΔn = getInputValue('rcdSensitivity');
+        const tnbFault = getInputValue('tnbFault');
+        const ringLoadFactor = parseFloat(document.getElementById('ringLoad').value) || 4.0;
+
+        const getVdLine = (watt, cableVal, length, isRing = false, isResistive = false, isMain = false) => {
+            const activePF = isResistive ? 1.0 : globalPF;
+            let iLine, mv, vDrop, refVolt;
+            if (isMain && phase === 3) {
+                iLine = watt / (1.732 * VOLT_3PH * activePF);
+                mv = mvAM_3ph[cableVal.toFixed(1)] || 1.15;
+                vDrop = (mv * iLine * length) / 1000;
+                refVolt = VOLT_3PH;
+            } else {
+                iLine = watt / (VOLT_1PH * activePF);
+                mv = mvAM_1ph[cableVal.toFixed(1)] || 1.35;
+                vDrop = (mv * iLine * length) / 1000;
+                if (isRing) vDrop = vDrop / ringLoadFactor;
+                refVolt = VOLT_1PH;
+            }
+            return { v: vDrop.toFixed(2), pct: ((vDrop / refVolt) * 100).toFixed(2), i: iLine.toFixed(1) };
+        };
+
+        const loadL = getInputValue('qL') * getInputValue('wL');
+        const loadF = getInputValue('qF') * getInputValue('wF');
+        const loadEF = getInputValue('qEF') * getInputValue('wEF');
+        const loadOL = getInputValue('qOL') * getInputValue('wOL');
+        const loadS = getInputValue('qS') * wS;
+        const loadWH = getInputValue('qWH') * getInputValue('wWH');
+
+        const acs = [
+            { hp: getInputValue('hp1'), type: document.getElementById('acType1').value, qty: getInputValue('qty1') },
+            { hp: getInputValue('hp2'), type: document.getElementById('acType2').value, qty: getInputValue('qty2') },
+            { hp: getInputValue('hp3'), type: document.getElementById('acType3').value, qty: getInputValue('qty3') }
+        ].filter(ac => ac.hp > 0 && ac.qty > 0);
+
+        let loadAC = 0;
+        acs.forEach(ac => { loadAC += (ac.hp * HP_TO_WATT / acEff) * ac.qty; });
+
+        const TCL = loadL + loadF + loadEF + loadOL + loadS + loadWH + loadAC;
+        let MD = 0;
+        if (diversityMode === 'residential') {
+            MD = (loadL+loadF+loadEF+loadOL)*0.66 + (loadS > 0 ? Math.min(loadS, 7360) + (Math.max(0, loadS-7360)*0.4) : 0);
+            MD += (loadWH > 0 ? getInputValue('wWH') * Math.min(2, getInputValue('qWH')) + (Math.max(0, getInputValue('qWH')-2)*getInputValue('wWH')*0.25) : 0);
+            let acW = []; acs.forEach(ac => { for(let i=0; i<ac.qty; i++) acW.push(ac.hp*HP_TO_WATT/acEff); });
+            acW.sort((a,b)=>b-a); if(acW.length>0) MD += acW[0] + (acW.slice(1).reduce((a,b)=>a+b,0)*0.4);
+        } else if (diversityMode === 'commercial') {
+            // Generic preliminary allowance only; not a universal ST/JKR commercial demand rule.
+            MD = TCL * getInputValue('customDF');
+            stWarnings.push('COMMERCIAL DIVERSITY: User-defined factor applied. Confirm demand assessment, load schedule and applicable JKR/ST project criteria; no universal 0.8 factor is assumed compliant.');
+        } else {
+            MD = TCL * getInputValue('customDF');
+            stWarnings.push('CUSTOM DIVERSITY: User-defined factor applied. Provide documented load study / demand basis before design approval.');
+        }
+
+        const DF = TCL > 0 ? (MD / TCL) : 1.0;
+        stWarnings.push('ENGINEERING REVIEW REQUIRED: Built-in Iz, voltage-drop and Zs datasets are indicative and have limited coverage. Confirm conductor type, insulation, loaded conductors, installation reference method, ambient/grouping/thermal insulation corrections and manufacturer protective-device curves from the adopted standard tables.');
+        stWarnings.push('VOLTAGE DROP / Zs: Confirm full source-to-load path, conductor operating temperature, reactance, actual Ze/PFC and protective-device disconnection characteristics. The application does not perform a complete IEC 60909 short-circuit study or protection discrimination study.');
+        stWarnings.push('THREE-PHASE BALANCING: Automatic phase allocation is an estimate using connected circuit watts and one global PF. Verify actual phase currents by load schedule/measurement; individual PF, diversity by circuit, nonlinear load spectrum and triplen harmonics are not modelled. Neutral estimate is fundamental-only and must not be used as final neutral sizing.');
+        stWarnings.push('CIRCUIT CONFIGURATION: Ring/radial design, RCD grouping, neutral harmonic loading, SPD selection, AFDD, motor starting and special locations require project-specific review and may not be fully represented.');
+        const Ib = phase === 1? MD / (VOLT_1PH * globalPF) : MD / (1.732 * VOLT_3PH * globalPF);
+        
+        let mainADSOverrideFail = false;
+        if (phase === 1 && Ib > 63) {
+            stErrors.push(`TNB SUPPLY LIMIT EXCEEDED: Design Current (${Ib.toFixed(1)}A) exceeds 63A limit. Upgrade to 3-Phase.`);
+            mainADSOverrideFail = true;
+        }
+        
+        const mainSwitchMarketSizes = phase === 1 ? [40, 63] : [40, 63, 100, 125, 160, 200, 250];
+        let mainMCBSize = mainSwitchMarketSizes.find(b => b >= Ib) || (phase === 1 ? 63 : 250); 
+        
+        const mainCableCandidates = Object.keys(mvAM_1ph).map(parseFloat).sort((a,b)=>a-b);
+        let stMinCable = phase === 1 ? 10.0 : 16.0; 
+        if (mainMCBSize === 63) stMinCable = Math.max(stMinCable, 16.0); 
+        if (mainMCBSize >= 100) stMinCable = Math.max(stMinCable, 25.0); 
+        if (mainMCBSize >= 125) stMinCable = Math.max(stMinCable, 35.0); 
+        
+        let mainCable = stMinCable;
+        for (let c of mainCableCandidates) {
+            if (c < stMinCable) continue; 
+            const Iz = (izTableMethod[method][c.toFixed(1)] || 0) * derateTotal;
+            if (Iz >= mainMCBSize) { mainCable = c; break; } 
+        }
+        
+        const actualMainIz = (izTableMethod[method][mainCable.toFixed(1)] || 0) * derateTotal;
+        if (actualMainIz < mainMCBSize) {
+            stErrors.push(`MAIN CABLE UNDERSIZED: Calculated capacity < Main MCB. Need manual sizing >35mm².`);
+            mainADSOverrideFail = true;
+        }
+
+        const mainCPC = getCPCSize(mainCable, VOLT_1PH / (zeLN + 0.1));
+        const mainNeutral = phase === 3 ? checkNeutralSizing(mainCable, harmonicPct) : mainCable;
+        
+        const mainR1R2 = calcR1R2(mainCable, mainCPC, lenMain);
+        const mainZs = calcZs(zeLN, mainR1R2.total);
+        let mainADS = calcADS(mainZs, mainMCBSize, defaultMcbCurve, earthType, RA, IΔn, discTime, faultMode);
+        
+        if (mainADSOverrideFail) {
+            mainADS.status = "FAIL";
+            mainADS.reason = "OVERLOADED - TNB 1-Phase limit or Cable Undersized";
+        } else if (earthType === "TT") {
+            mainADS.reason += " (Relies on Main RCD)";
+        }
+
+        const vdMainCalc = getVdLine(MD, mainCable, lenMain, false, false, true);
+        const vdMainStatus = vdMainCalc.pct > 4.0? "FAIL" : vdMainCalc.pct > 3.0? "WARN" : "PASS";
+        if (vdMainStatus === "FAIL") stWarnings.push(`Main VD ${vdMainCalc.pct}% > 4% - Upgrade cable`);
+
+        if (tnbFault > mcbBreaking) {
+            stErrors.push(`FAULT LEVEL FAIL: PFC ${tnbFault}kA > MCB Breaking ${mcbBreaking}kA - UPGRADE MCB`);
+        }
+
+        if (earthType === "TT") {
+            const touchV = RA * (IΔn / 1000);
+            if (touchV > 50) stErrors.push(`TT EARTH FAIL: RA×IΔn = ${touchV.toFixed(1)}V > 50V - Reduce earth resistance`);
+            if (RA > 200) stWarnings.push(`TT RA ${RA}ohm is high; investigate electrode system and verify against applicable ST/MS requirements and measured test result.`);
+            stWarnings.push('TT ADS status is conditional only: confirm RCD type, operating time, selectivity, electrode continuity and measured RA. RA × IΔn alone is not a complete verification.');
+        }
+
+        let allCircuits = [];
+        let conduitTracker = {};
+
+        const addCct = (name, type, watt, mcb, cable, ring=false, specificRcd=null, circuitCurve=defaultMcbCurve) => {
+            const cctVd = getVdLine(watt, cable, len, ring);
+            const totalVdPct = (parseFloat(vdMainCalc.pct) + parseFloat(cctVd.pct)).toFixed(2);
+            let maxVdAllowed = (type === 'light' || type === 'outdoor') ? 3.0 : 5.0;
+            let vdStatus = parseFloat(totalVdPct) > maxVdAllowed ? 'FAIL' : (parseFloat(totalVdPct) >= maxVdAllowed * 0.9 ? 'WARN' : 'OK');
+
+            const adeq = checkCableAdequacy(cable, mcb, ring);
+            const cpc = getCPCSize(cable, VOLT_1PH / Math.max(0.01, parseFloat(zeLN) + 0.3), discTime === '5' ? 5 : 0.4);
+            const r1r2 = calcR1R2(cable, cpc, ring ? len/4 : len);
+            const zs = calcZs(mainZs, r1r2.total);
+            const ads = calcADS(zs, mcb, circuitCurve, earthType, RA, specificRcd || IΔn, discTime, faultMode);
+            const cond = getConduitSize(cable, ring? 6 : 3, wireStyle); 
+            conduitTracker[cond] = (conduitTracker[cond] || 0) + len;
+            
+            allCircuits.push({
+                name, type, watt, mcb, mcbSize: mcb, curve: circuitCurve, cable, cpc, len,
+                vd: cctVd, totalVdPct, vdStatus, maxVdAllowed, adeq, conduit: cond, rcd: true, specificRCD: specificRcd, r1r2, zs, ads, if: ads.If
+            });
+        };
+
+        const qL = getInputValue('qL');
+        if (qL > 0) {
+            let n = Math.max(Math.ceil(qL / 10), Math.ceil(loadL / 1000));
+            for(let i=0; i<n; i++) addCct(`Lighting ${n>1? i+1 : ''}`.trim(), 'light', loadL/n, 6, 1.5, false, 100);
+        }
+        
+        const qF = getInputValue('qF');
+        if (qF > 0) {
+            let n = Math.max(Math.ceil(qF / 10), Math.ceil(loadF / 1000));
+            for(let i=0; i<n; i++) addCct(`Fans ${n>1? i+1 : ''}`.trim(), 'fan', loadF/n, 6, 1.5, false, 100);
+        }
+        
+        const qEF = getInputValue('qEF');
+        if (qEF > 0) {
+            let n = Math.max(Math.ceil(qEF / 10), Math.ceil(loadEF / 1000));
+            for(let i=0; i<n; i++) addCct(`Exhaust Fans ${n>1? i+1 : ''}`.trim(), 'exhaust', loadEF/n, 6, 1.5, false, 100);
+        }
+        
+        const qOL = getInputValue('qOL');
+        if (qOL > 0) {
+            let n = Math.max(Math.ceil(qOL / 10), Math.ceil(loadOL / 1000));
+            for(let i=0; i<n; i++) addCct(`Outdoor Light ${n>1? i+1 : ''}`.trim(), 'outdoor', loadOL/n, 6, 1.5, false, 30);
+        }
+        
+        if (getInputValue('qS') > 0) {
+            const socketMode = document.getElementById('pS').value;
+            const cableVal = socketMode === "10"? 2.5 : parseFloat(socketMode);
+            const mcbSize = socketMode === "10"? 32 : 20;
+            const isRing = socketMode === "10";
+            let ptsPerCct = 10;
+            if (!isRing) ptsPerCct = cableVal === 4.0 ? 6 : 2;
+            const totalS = getInputValue('qS');
+            const numCcts = Math.ceil(totalS / ptsPerCct);
+            const loadPerCct = loadS / numCcts; 
+            for (let i = 0; i < numCcts; i++) {
+                addCct(`${isRing? 'Socket Ring' : 'Socket Radial'} ${i+1}`, 'socket', loadPerCct, mcbSize, cableVal, isRing, 30);
+            }
+        }
+        
+        if (getInputValue('qWH') > 0) {
+            for(let i=0; i<getInputValue('qWH'); i++) addCct(`Water Heater ${i+1}`, 'heater', getInputValue('wWH'), 20, 4.0, false, 10);
+        }
+        acs.forEach(ac => {
+            const spec = getACSpecs(ac.hp, ac.type, defaultMcbCurve);
+            for(let i=0; i<ac.qty; i++) addCct(`AC ${ac.hp}HP ${i+1}`, 'ac', ac.hp*HP_TO_WATT/acEff, parseInt(spec.mcb), spec.val, false, 30, spec.curve);
+        });
+
+        // Phase allocation: largest-load-first greedy assignment, followed by
+        // deterministic single-circuit move/swap refinement to reduce phase spread.
+        const phaseNames = ['R', 'Y', 'B'];
+        let phaseLoads = { R: 0, Y: 0, B: 0 };
+        let phaseCurrents = { R: 0, Y: 0, B: 0 };
+        const originalCircuitOrder = allCircuits.slice();
+        const phaseObjective = loads => {
+            const values = phaseNames.map(p => loads[p]);
+            const avg = values.reduce((a,b) => a+b, 0) / 3;
+            return avg > 0 ? Math.max(...values) - Math.min(...values) : 0;
+        };
+        if (phase === 1) {
+            allCircuits.forEach((c, i) => { c.phase = 'SP'; c.displayNo = String(i + 1); phaseLoads.R += c.watt; });
+            phaseCurrents.R = Ib;
+        } else {
+            const allocationLoads = { R: 0, Y: 0, B: 0 };
+            originalCircuitOrder.slice().sort((a,b) => b.watt - a.watt).forEach(c => {
+                const target = phaseNames.reduce((best, p) =>
+                    allocationLoads[p] < allocationLoads[best] ? p : best, phaseNames[0]);
+                c.phase = target;
+                allocationLoads[target] += Math.max(0, Number(c.watt) || 0);
+            });
+            // Improve the initial allocation by testing every single-circuit move.
+            let improved = true, passes = 0;
+            while (improved && passes++ < 30) {
+                improved = false;
+                let bestMove = null;
+                let bestScore = phaseObjective(allocationLoads);
+                originalCircuitOrder.forEach(c => {
+                    const from = c.phase;
+                    phaseNames.filter(to => to !== from).forEach(to => {
+                        allocationLoads[from] -= c.watt;
+                        allocationLoads[to] += c.watt;
+                        const score = phaseObjective(allocationLoads);
+                        if (score + 0.0001 < bestScore) {
+                            bestScore = score;
+                            bestMove = { circuit: c, from, to };
+                        }
+                        allocationLoads[to] -= c.watt;
+                        allocationLoads[from] += c.watt;
+                    });
+                });
+                if (bestMove) {
+                    bestMove.circuit.phase = bestMove.to;
+                    allocationLoads[bestMove.from] -= bestMove.circuit.watt;
+                    allocationLoads[bestMove.to] += bestMove.circuit.watt;
+                    improved = true;
+                }
+            }
+            phaseLoads = { ...allocationLoads };
+            const counts = { R: 1, Y: 1, B: 1 };
+            allCircuits.sort((a,b) => phaseNames.indexOf(a.phase) - phaseNames.indexOf(b.phase));
+            allCircuits.forEach(c => c.displayNo = c.phase + counts[c.phase]++);
+            phaseNames.forEach(p => {
+                // Estimate based on the entered global PF and nominal 230 V phase-to-neutral.
+                phaseCurrents[p] = phaseLoads[p] / (VOLT_1PH * globalPF);
+            });
+        }
+
+        const Ir = phaseCurrents.R, Iy = phaseCurrents.Y, Ib_phase = phaseCurrents.B;
+        const neutralRadicand = Ir*Ir + Iy*Iy + Ib_phase*Ib_phase - Ir*Iy - Iy*Ib_phase - Ib_phase*Ir;
+        // Fundamental-frequency vector estimate only; excludes triplen harmonics and waveform distortion.
+        const In = Math.sqrt(Math.max(0, neutralRadicand));
+        const avgPhaseCurrent = phase === 3 ? (Ir + Iy + Ib_phase) / 3 : Ib;
+        const phaseUnbalancePct = phase === 3 && avgPhaseCurrent > 0
+            ? Math.max(Math.abs(Ir-avgPhaseCurrent), Math.abs(Iy-avgPhaseCurrent), Math.abs(Ib_phase-avgPhaseCurrent)) / avgPhaseCurrent * 100
+            : 0;
+        const phaseSpreadA = phase === 3 ? Math.max(Ir,Iy,Ib_phase) - Math.min(Ir,Iy,Ib_phase) : 0;
+        
+        let dbSizeStr = "";
+        let actualWays = 0;
+        if (phase === 1) {
+            const spnSizes = [6, 8, 10, 14, 18, 20, 24, 30, 36];
+            actualWays = spnSizes.find(s => s >= (allCircuits.length + 2)) || (allCircuits.length + 2);
+            dbSizeStr = `${actualWays}-Way SPN`;
+        } else {
+            let maxPhaseWays = Math.max(allCircuits.filter(c => c.phase==='R').length, allCircuits.filter(c => c.phase==='Y').length, allCircuits.filter(c => c.phase==='B').length);
+            const tpnSizes = [4, 6, 8, 10, 12, 14, 16, 20, 24];
+            actualWays = tpnSizes.find(s => s >= (maxPhaseWays + 1)) || (maxPhaseWays + 1);
+            dbSizeStr = `${actualWays}-Way TPN`;
+        }
+
+        bomData.push({ item: `Main MCB ${mainMCBSize}A Type ${defaultMcbCurve} ${phase}P ${mcbBreaking}kA`, qty: 1, unit: 'nos' });
+        
+        if (phase === 3 && mainNeutral !== mainCable) {
+            bomData.push({ item: `Main Phase Cable ${mainCable}mm² PVC/PVC`, qty: lenMain * 3, unit: 'm' });
+            bomData.push({ item: `Main Neutral Cable ${mainNeutral}mm² PVC/PVC`, qty: lenMain, unit: 'm' });
+        } else {
+            bomData.push({ item: `Main Cable ${mainCable}mm² PVC/PVC`, qty: lenMain * (phase===3?3:1) + (phase===3?0:1), unit: 'm' }); 
+        }
+        
+        bomData.push({ item: `Main CPC ${mainCPC}mm²`, qty: lenMain, unit: 'm' });
+        if (earthType === 'TT') bomData.push({ item: 'Earth Rod 1.2m', qty: 2, unit: 'nos' });
+        bomData.push({ item: `DB Enclosure ${document.getElementById('dbType').value.toUpperCase()} ${dbSizeStr}`, qty: 1, unit: 'nos' });
+        bomData.push({ item: 'MET Earth Bar', qty: 1, unit: 'nos' });
+        
+        Object.keys(conduitTracker).forEach(k => bomData.push({ item: `Cable Routing: ${k}`, qty: conduitTracker[k], unit: 'm' }));
+        
+        const mcbMap = {}; allCircuits.forEach(c => { const k = `${c.mcb}A Type ${c.curve}`; mcbMap[k] = (mcbMap[k] || 0) + 1; });
+        Object.keys(mcbMap).forEach(k => bomData.push({ item: `MCB ${k}`, qty: mcbMap[k], unit: 'nos' }));
+
+        let rcdSize = 40;
+        if (mainMCBSize > 40 && mainMCBSize <= 63) rcdSize = 63;
+        else if (mainMCBSize > 63 && mainMCBSize <= 80) rcdSize = 80;
+        else if (mainMCBSize > 80) rcdSize = 100;
+
+        if (protectionMode === 'rcbo' || protectionMode === 'hybrid') {
+            const rcboCount = allCircuits.filter(c => c.rcd && c.type !== 'heater').length;
+            bomData.push({ item: `RCBO 20A/32A ${IΔn}mA`, qty: rcboCount, unit: 'nos' });
+        } else {
+            let rcd100Count = allCircuits.filter(c => c.rcd && c.specificRCD === 100).length;
+            let rcdGenCount = allCircuits.filter(c => c.rcd && c.specificRCD !== 100 && c.specificRCD !== 10).length;
+            if (rcd100Count > 0) bomData.push({ item: `RCD ${rcdSize}A 100mA`, qty: Math.ceil(rcd100Count / 6), unit: 'nos' });
+            if (rcdGenCount > 0) bomData.push({ item: `RCD ${rcdSize}A ${IΔn}mA`, qty: Math.ceil(rcdGenCount / 4), unit: 'nos' });
+        }
+        if (getInputValue('qWH') > 0) bomData.push({ item: `RCD 25A/40A 10mA (Water Heater)`, qty: getInputValue('qWH'), unit: 'nos' });
+
+        let dbLayoutHTML = `<div class="db-layout">`;
+        allCircuits.forEach(cct => {
+            const phaseClass = phase === 1 ? '' : cct.phase.toLowerCase();
+            dbLayoutHTML += `<div class="db-way ${phaseClass}">Way ${cct.displayNo}<br>${cct.mcb}A</div>`;
+        });
+        const visualSpare = phase === 1 ? actualWays - allCircuits.length : (actualWays * 3) - allCircuits.length;
+        for (let i = 0; i < Math.max(0, visualSpare); i++) dbLayoutHTML += `<div class="db-way spare">SPARE</div>`;
+        dbLayoutHTML += `</div>`;
+
+        let dbScheduleHTML = `DB SCHEDULE - ${document.getElementById('projRef').value || 'PROJECT'}\n${SEP}\n`;
+        dbScheduleHTML += `DB Type: ${document.getElementById('dbType').value.toUpperCase()} ${dbSizeStr} | Brand: ${dbBrand}\n`;
+        dbScheduleHTML += `Main: ${mainMCBSize}A Type ${defaultMcbCurve} ${phase === 1? 'DP' : 'TPN'} | Cable: ${mainCable}mm²/CPC${mainCPC}mm²\n${SEP}\n`;
+        dbScheduleHTML += `Way  | Description        | MCB | Curve | Cable/CPC | VD(Tot)| R1+R2*| Zs | If | ADS | Phase | RCD\n${SEP}\n`;
+        allCircuits.forEach(c => {
+            const rcdText = c.specificRCD? c.specificRCD + 'mA' : (c.rcd? IΔn + 'mA' : 'No');
+            dbScheduleHTML += `${String(c.displayNo).padEnd(4)} | ${c.name.padEnd(18)} | ${String(c.mcb).padEnd(3)}A | ${c.curve.padEnd(5)} | ${c.cable}mm²/${c.cpc}mm² | ${c.totalVdPct.padEnd(4)}% | ${c.r1r2.total} | ${c.zs} | ${c.if} | ${c.ads.status.padEnd(4)} | ${c.phase.padEnd(5)} | ${rcdText}\n`;
+        });
+        dbScheduleHTML += `${SEP}\n*R1+R2 values include 1.2 multiplier for 70°C operating temperature.\n*Zs is Cumulative: Zs = Ze + R1R2(Main) + R1R2(Circuit)\n\n`;
+
+        const sourceVolt = phase === 1 ? VOLT_1PH : VOLT_3PH;
+        let sldHTML = `SINGLE LINE DIAGRAM - ${document.getElementById('projRef').value || 'PROJECT'}\n${SEP}\n`;
+        sldHTML += `[SOURCE: TNB ${sourceVolt}V] Ze=${zeLN} ohm | PFC=${tnbFault}kA\n|\nv\n`;
+        sldHTML += `+-------------------------------+\n| MAIN SWITCH (ISOLATOR)        |\n| ${mainMCBSize}A ${phase === 1? 'DP' : 'TPN'} / ${mcbBreaking}kA             |\n+-------------------------------+\n`;
+        sldHTML += `|       |                        \n|     [MET] ← Earth Bar          \n|       |                        \n`;
+        if (earthType === 'TT') sldHTML += `|     [Earth Rods RA=${RA} ohm]  \n|       |                        \n`;
+
+        if (phase === 1) {
+            sldHTML += `=======+========== BUSBAR (SPN) ===========\n       |                                   \n       +-- Main CPC ${mainCPC}mm² ----+       \n       |                                   \n`;
+            allCircuits.forEach(c => {
+                const rcdText = c.specificRCD? `RCD${c.specificRCD}mA` : (c.rcd? `RCD${IΔn}mA` : '');
+                sldHTML += `       +-- ${c.displayNo}: ${c.mcb}A ${c.curve} --> ${c.name} (${c.cable}mm²/CPC${c.cpc}mm²) Zs=${c.zs} ADS=${c.ads.status} ${rcdText}\n`;
+            });
+        } else {
+            sldHTML += `=======+========== MAIN BUSBAR (TPN) ======\n       |                                   \n       +-- Main CPC ${mainCPC}mm² ----+       \n       |                                   \n`;
+            const phaseNames = {'R': 'RED', 'Y': 'YELLOW', 'B': 'BLUE'};
+            ['R', 'Y', 'B'].forEach(p => {
+                const pCircuits = allCircuits.filter(c => c.phase === p);
+                if(pCircuits.length > 0) {
+                    sldHTML += `       |\n       +=====[ ${phaseNames[p]} PHASE ]=====\n             |\n`;
+                    pCircuits.forEach(c => {
+                        const rcdText = c.specificRCD? `RCD${c.specificRCD}mA` : (c.rcd? `RCD${IΔn}mA` : '');
+                        sldHTML += `             +-- ${c.displayNo}: ${c.mcb}A ${c.curve} --> ${c.name} (${c.cable}mm²/${c.cpc}mm²) Zs=${c.zs} ADS=${c.ads.status} ${rcdText}\n`;
+                    });
+                }
+            });
+        }
+        sldHTML += `${SEP}\n`;
+
+        let report = `VOLTMASTER PRO 2.1 - ELECTRICAL DESIGN & PRELIMINARY VERIFICATION\nGenerated: ${new Date().toLocaleString('en-MY')}\n${SEP}\n\n`;
+        report += `[ENGINEERING BASIS & STATUS]\nPreliminary calculation only — NOT a certificate of compliance. Reference framework: ST Malaysia guidance, MS IEC 60364 series, relevant Malaysian Standards and JKR electrical specifications, subject to applicable editions and project requirements. All tables/assumptions must be verified against controlled official copies.\n\n[1. PROJECT INFO]\nProject: ${document.getElementById('projRef').value || 'N/A'}\nPrepared By: ${document.getElementById('prepBy').value || 'N/A'}\n\n`;
+        
+        report += `[2. SYSTEM SUMMARY]\nSystem: ${phase}-Phase | DB Size: ${dbSizeStr}\nPF: ${globalPF} | DF: ${DF.toFixed(2)} (${diversityMode})\n`;
+        report += `Total Connected Load: ${TCL.toFixed(0)}W\nMaximum Demand: <span class="kw-highlight">${MD.toFixed(0)}W</span> (${(MD/1000).toFixed(2)}kW)\n`;
+        report += `Design Current (Ib): ${Ib.toFixed(1)}A\nMain Protection: ${mainMCBSize}A Type ${defaultMcbCurve} ${mcbBreaking}kA\n`;
+        report += `Main Cable: ${mainCable}mm² / Neutral: ${mainNeutral}mm² / CPC: ${mainCPC}mm²\n`;
+        report += `Main R1+R2: ${mainR1R2.total}ohm | Main Zs: ${mainZs}ohm | If: ${mainADS.If}A\n`;
+        
+        let mainAdsClass = mainADS.status === 'PASS' ? 'ads-pass' : (mainADS.status === 'WARN' ? 'ads-warn' : 'ads-fail');
+        report += `Main ADS: <span class="${mainAdsClass}">${mainADS.status}</span> - ${mainADS.reason}\n`;
+        report += `Voltage Drop: ${vdMainCalc.v}V (${vdMainCalc.pct}%) - ${vdMainStatus}\n`;
+        report += `Earthing: ${earthType} | External Ze: ${zeLN}ohm | RA: ${RA}ohm\n\n`;
+
+        if (phase === 3) {
+            report += `[PHASE LOADING ANALYSIS]\n\n`;
+            report += `Red Phase (R) : ${(phaseLoads['R']/1000).toFixed(2)} kW (Est. ${phaseCurrents['R'].toFixed(1)}A)\n`;
+            report += `Yellow Phase (Y): ${(phaseLoads['Y']/1000).toFixed(2)} kW (Est. ${phaseCurrents['Y'].toFixed(1)}A)\n`;
+            report += `Blue Phase (B) : ${(phaseLoads['B']/1000).toFixed(2)} kW (Est. ${phaseCurrents['B'].toFixed(1)}A)\n`;
+            report += `Est. Neutral Current : ${In.toFixed(1)}A\n${SEP}\n\n`;
+        }
+        
+        report += `[TARIFF / ENERGY BILLING]
+Not calculated in this version. Refer to current tariff schedule and actual load profile; no tariff rate is embedded.\n\n`;
+
+        report += `[3. DB SCHEDULE TABLE]\n${dbScheduleHTML}\n`;
+
+        report += `[4. CIRCUIT DETAILS WITH CUMULATIVE VALIDATION]\n`;
+        allCircuits.forEach(c => {
+            const rcdText = c.specificRCD? `${c.specificRCD}mA` : (c.rcd? `${IΔn}mA` : 'No');
+            let adeqStatusText = c.adeq.status === 'UNDERSIZED' ? `<span style="color:var(--err);font-weight:bold;">FAIL - UNDERSIZED (Upgrade Cable)</span>` : c.adeq.status;
+            let adsClass = c.ads.status === 'PASS' ? 'ads-pass' : (c.ads.status === 'WARN' ? 'ads-warn' : 'ads-fail');
+            let vdClass = c.vdStatus === 'FAIL' ? 'ads-fail' : (c.vdStatus === 'WARN' ? 'ads-warn' : 'ads-pass');
+            
+            report += `Way ${c.displayNo}: ${c.name}\n`;
+            report += `  MCB: ${c.mcb}A, ${mcbBreaking}kA, Type ${c.curve}\n`;
+            report += `  Cable: ${c.cable}mm² / CPC: ${c.cpc}mm² (Method ${c.adeq.method})\n`;
+            report += `  Cable Routing: ${c.conduit}\n`;
+            report += `  Cable Rating: Base Iz=${c.adeq.Iz_base}A -> Derated Iz=${c.adeq.Iz}A - ${adeqStatusText}\n`;
+            report += `  Length: ${c.len}m | R1+R2: ${c.r1r2.total}ohm\n`;
+            report += `  Voltage Drop: Circuit ${c.vd.pct}% + Main ${vdMainCalc.pct}% = <span class="${vdClass}">${c.totalVdPct}%</span> (Limit ${c.maxVdAllowed}%)\n`;
+            report += `  Earth Loop Zs: ${c.zs}ohm | Fault Current If: ${c.if}A\n`;
+            report += `  ADS: <span class="${adsClass}">${c.ads.status}</span> - ${c.ads.reason}\n`;
+            report += `  RCD: ${rcdText}\n\n`;
+        });
+
+        if (stErrors.length > 0) { report += `[5. CRITICAL ERRORS]\n`; stErrors.forEach(w => report += `• ${w}\n`); report += `\n`; }
+        if (stWarnings.length > 0) { report += `[6. DESIGN NOTES]\n`; stWarnings.forEach(w => report += `• ${w}\n`); report += `\n`; }
+
+        report += `[7. BILL OF MATERIALS]\n`;
+        report += generateBOMTable().replace(/<[^>]*>/g, '') + `\n`;
+        report += `[8. MANDATORY DISCLAIMER]\nThis report is a preliminary calculation aid only. It is not an approved design, construction drawing, specification, statutory certificate or proof of compliance with ST, JKR, IEC/MS or supply-authority requirements. A suitably qualified Professional Engineer/Competent Person must independently verify the design, adopted standard editions, all calculations, product data, installation conditions, coordination, testing and commissioning before construction or energisation. Field measurements and statutory certification remain mandatory where applicable.\n`;
+
+        document.getElementById('out').innerHTML = report;
+        document.getElementById('out').style.display = 'block';
+        
+        document.getElementById('dbLayoutPreview').innerHTML = `<h3>DB LAYOUT PREVIEW (${dbSizeStr})</h3>${dbLayoutHTML}`;
+        document.getElementById('dbLayoutPreview').style.display = 'block';
+        
+        document.getElementById('dbScheduleTable').innerHTML = dbScheduleHTML;
+        document.getElementById('dbScheduleTable').style.display = 'block';
+        
+        document.getElementById('bomTable').innerHTML = `<h3>BILL OF MATERIALS</h3>${generateBOMTable()}`;
+        document.getElementById('bomTable').style.display = 'block';
+        
+        document.getElementById('sldPreview').innerHTML = sldHTML;
+        document.getElementById('sldPreview').style.display = 'block';
+        
+        document.getElementById('pdfBtn').style.display = 'block';
+        document.getElementById('sldPdfBtn').style.display = 'block';
+
+        if (stErrors.length > 0) {
+            document.getElementById('errorBox').innerHTML = `<b>❌ CRITICAL ERRORS:</b><br>${stErrors.map(w => '• ' + w).join('<br>')}`;
+            document.getElementById('errorBox').style.display = 'block';
+        } else { document.getElementById('errorBox').style.display = 'none'; }
+
+        if (stWarnings.length > 0) {
+            document.getElementById('warningBox').innerHTML = `<b>⚠️ DESIGN NOTES:</b><br>${stWarnings.map(w => '• ' + w).join('<br>')}`;
+            document.getElementById('warningBox').style.display = 'block';
+        } else { document.getElementById('warningBox').style.display = 'none'; }
+
+        globalCalcData = { proj: document.getElementById('projRef').value, cp: document.getElementById('prepBy').value, company: document.getElementById('compName').value, phase, MD, Ib, mainMCB: mainMCBSize, mainCable, mainCPC, mainNeutral, circuits: allCircuits, bom: bomData, earthType, RA, IΔn, mainZs, mainADS, dbSizeStr, dbActualWays: actualWays, faultMode, discTime, mcbBreaking, phaseLoads, phaseCurrents, neutralCurrentEstimate: In, phaseUnbalancePct, phaseSpreadA, globalPF, TCL, diversityFactor: DF };
+
+    } catch (err) { alert("Error: " + err.message); }
+}
+
+function pdf() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+    const data = globalCalcData;
+    let y = 20;
+
+    doc.setFontSize(16); doc.setTextColor(34, 197, 94);
+    doc.text('VoltMaster Pro - Electrical Design & Estimation Tools', 14, y);
+    doc.setTextColor(0,0,0); y += 8;
+    doc.setFontSize(10); doc.text(`Project: ${data.proj} | Date: ${new Date().toLocaleDateString('en-MY')}`, 14, y); y += 6;
+    doc.text(`Prepared By: ${data.cp} | ${data.company}`, 14, y); y += 10;
+
+    doc.setFontSize(12); doc.text('SYSTEM SUMMARY', 14, y); y += 6;
+    doc.setFontSize(9);
+    doc.text(`System: ${data.phase}-Phase | DB: ${data.dbSizeStr} | Earthing: ${data.earthType} | RA: ${data.RA} ohm`, 14, y); y += 5;
+    doc.text(`Max Demand: ${data.MD.toFixed(0)}W | Design Current: ${data.Ib.toFixed(1)}A | Main Breaker: ${data.mainMCB}A`, 14, y); y += 5;
+    doc.text(`Main Cable: ${data.mainCable}mm² / Neutral: ${data.mainNeutral}mm² / CPC: ${data.mainCPC}mm²`, 14, y); y += 5;
+    doc.text(`Zs: ${data.mainZs} ohm | If: ${data.mainADS.If}A | ADS: ${data.mainADS.status}`, 14, y); y += 7;
+    if (data.phase === 3 && data.phaseLoads && data.phaseCurrents) {
+        doc.setFontSize(11); doc.text('THREE-PHASE LOAD DISTRIBUTION', 14, y); y += 5;
+        doc.autoTable({
+            startY: y,
+            head: [['Phase', 'Connected Load (kW)', 'Estimated Current (A)']],
+            body: ['R','Y','B'].map(p => [p, (data.phaseLoads[p]/1000).toFixed(2), data.phaseCurrents[p].toFixed(1)]),
+            theme: 'grid', headStyles: { fillColor: [51, 65, 85], fontSize: 8 }, styles: { fontSize: 8 }
+        });
+        y = doc.lastAutoTable.finalY + 4;
+        doc.setFontSize(8);
+        doc.text(`Current unbalance: ${data.phaseUnbalancePct.toFixed(1)}% | Phase spread: ${data.phaseSpreadA.toFixed(1)}A | Estimated neutral current: ${data.neutralCurrentEstimate.toFixed(1)}A (fundamental only)`, 14, y);
+        y += 8;
+    } else { y += 3; }
+
+    doc.setFontSize(12); doc.text('DB SCHEDULE', 14, y); y += 4;
+    doc.autoTable({
+        startY: y,
+        head: [['Way', 'Description', 'MCB', 'Cable/CPC', 'R1+R2\n(ohm)', 'Zs\n(ohm)', 'If\n(A)', 'ADS', 'Phase', 'RCD']],
+        body: data.circuits.map(c => [c.displayNo, c.name.substring(0,15), `${c.mcb}A ${c.curve}`, `${c.cable}/${c.cpc}`, c.r1r2.total, c.zs, c.if, c.ads.status, c.phase, c.specificRCD? c.specificRCD+'mA' : data.IΔn+'mA']),
+        theme: 'grid', headStyles: { fillColor: [34, 197, 94], fontSize: 6, halign: 'center', valign: 'middle' },
+        styles: { fontSize: 6, halign: 'center' },
+        columnStyles: { 0: { cellWidth: 12 }, 1: { cellWidth: 28, halign: 'left' } }
+    });
+
+    y = doc.lastAutoTable.finalY + 12;
+    if (y > 230) { doc.addPage(); y = 20; }
+    doc.setFontSize(12); doc.text('DB LAYOUT (VISUAL)', 14, y); y += 6;
+    let layoutRows = []; let currentR = [];
+    
+    let displayArray = data.circuits.slice();
+    let sparesNeeded = (data.phase === 1 ? data.dbActualWays : data.dbActualWays * 3) - data.circuits.length;
+    for(let i=0; i<sparesNeeded; i++) displayArray.push({displayNo:'SPARE', mcb:''});
+    
+    displayArray.forEach(c => {
+        currentR.push(c.displayNo === 'SPARE' ? 'SPARE' : `Way ${c.displayNo}\n${c.mcb}A`);
+        if(currentR.length === 6) { layoutRows.push(currentR); currentR = []; }
+    });
+    if(currentR.length > 0) {
+        while(currentR.length < 6) currentR.push('');
+        layoutRows.push(currentR);
+    }
+    
+    doc.autoTable({ startY: y, body: layoutRows, theme: 'grid', styles: { fontSize: 7, halign: 'center', cellPadding: 4, minCellHeight: 12 }, bodyStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255] } });
+
+    y = doc.lastAutoTable.finalY + 12;
+    if (y > 230) { doc.addPage(); y = 20; }
+    doc.setFontSize(12); doc.setTextColor(34, 197, 94); doc.text('BILL OF MATERIALS (BOM)', 14, y);
+    doc.setTextColor(0,0,0); y += 6;
+    doc.autoTable({
+        startY: y,
+        head: [['Item Description', 'Quantity', 'Unit']],
+        body: data.bom.map(b => [b.item, b.qty, b.unit]),
+        theme: 'grid', headStyles: { fillColor: [51, 65, 85], fontSize: 9 }, styles: { fontSize: 8 }
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+    
+    if (y > 270) { doc.addPage(); y = 20; }
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    const discText = "DISCLAIMER: Preliminary calculation aid only; NOT an approved design or proof of compliance. Verify current ST, MS IEC, JKR and supply-authority requirements, all manufacturer data, installation conditions and calculations. Design review, statutory testing and certification by an appropriately qualified Professional Engineer/Competent Person remain mandatory before installation/energisation.";
+    doc.text(doc.splitTextToSize(discText, 180), 14, Math.min(y, 265));
+
+    doc.save(`VoltMaster_Pro_2.1_Preliminary_Design_Report.pdf`);
+}
+
+async function exportSLDPdf() {
+    const btn = document.getElementById('sldPdfBtn');
+    const originalText = btn.innerText;
+    btn.innerText = "GENERATING SLD...";
+    btn.disabled = true;
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'mm', 'a4');
+        const sldElement = document.getElementById('sldPreview');
+
+        const canvas = await html2canvas(sldElement, { scale: 2, backgroundColor: '#0f172a' });
+        const imgData = canvas.toDataURL('image/png');
+
+        const imgWidth = 190;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text('SINGLE LINE DIAGRAM (SLD)', 10, 15);
+
+        doc.addImage(imgData, 'PNG', 10, 20, imgWidth, imgHeight);
+
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(239, 68, 68); 
+        
+        let textY = Math.min(20 + imgHeight + 10, 270);
+        
+        const discText = "DISCLAIMER: PRELIMINARY SLD ONLY — NOT FOR CONSTRUCTION. Not an approved design or proof of ST/JKR/IEC compliance. Verify all ratings, protection, cable data, fault levels, earthing, coordination and site conditions. Review, testing and statutory certification by an appropriately qualified Professional Engineer/Competent Person are mandatory before installation or energisation.";
+        const splitText = doc.splitTextToSize(discText, 190);
+        doc.text(splitText, 10, textY);
+
+        doc.save(`SLD_${globalCalcData.proj || 'Drawing'}.pdf`);
+    } catch (error) {
+        alert("Error generating SLD PDF: " + error.message);
+    } finally {
+        btn.innerText = originalText;
+        btn.disabled = false;
+    }
+}
+
+function resetBorang() {
+    if (confirm('Reset all inputs?')) {
+        document.querySelectorAll('#mainApp input[type="number"]').forEach(inp => inp.value = inp.defaultValue);
+        document.querySelectorAll('#mainApp input[type="text"]').forEach(inp => inp.value = '');
+        document.querySelectorAll('#mainApp select').forEach(sel => { const d = [...sel.options].findIndex(o => o.defaultSelected); sel.selectedIndex = d >= 0 ? d : 0; });
+        document.getElementById('legalCheck').checked = false;
+        document.getElementById('customDF').value = '0.80';
+        document.getElementById('out').style.display = 'none';
+        document.getElementById('dbLayoutPreview').style.display = 'none';
+        document.getElementById('dbScheduleTable').style.display = 'none';
+        document.getElementById('bomTable').style.display = 'none';
+        document.getElementById('sldPreview').style.display = 'none';
+        document.getElementById('pdfBtn').style.display = 'none';
+        document.getElementById('sldPdfBtn').style.display = 'none';
+        document.getElementById('warningBox').style.display = 'none';
+        document.getElementById('errorBox').style.display = 'none';
+        validateInput();
+    }
+}
+</script>
+</body>
+</html>
